@@ -327,11 +327,12 @@
                                                         <button type="button" :aria-label="'حذف ' + address" @click="removeRecipient('{{ $field }}', address)">×</button>
                                                     </span>
                                                 </template>
-                                                <input id="recipient-{{ $field }}" @if ($field === 'to') x-ref="recipientTo" @endif
-                                                    type="text" inputmode="email" autocomplete="off" spellcheck="false"
+                                                <input id="recipient-{{ $field }}"
+                                                    type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false"
                                                     placeholder="name@example.com" x-model="recipientInputs.{{ $field }}"
                                                     :aria-invalid="Boolean(recipientErrors.{{ $field }})"
                                                     aria-describedby="recipient-error-{{ $field }}"
+                                                    @input="delete recipientErrors.{{ $field }}"
                                                     @keydown.enter.prevent="commitRecipients('{{ $field }}')"
                                                     @keydown.comma.prevent="commitRecipients('{{ $field }}')"
                                                     @paste="pasteRecipients('{{ $field }}', $event)"
@@ -348,16 +349,21 @@
                                     </div>
                                 @endforeach
                                 <label class="field"><span>موضوع</span><input required dir="rtl" maxlength="300" placeholder="موضوع نامه" x-model="draft.subject" @input="saveDraft"></label>
-                                <div class="format-toolbar" role="group" aria-label="قالب‌بندی نامه" @mousedown.prevent="rememberSelection">
-                                    <button type="button" aria-label="پررنگ" @click="format('bold')"><strong>B</strong></button>
-                                    <button type="button" aria-label="مورب" @click="format('italic')"><em>I</em></button>
-                                    <button type="button" @click="openLinkEditor">پیوند</button>
-                                    <button type="button" @click="format('insertUnorderedList')">فهرست</button>
-                                    <button type="button" @click="format('formatBlock', 'blockquote')">نقل‌قول</button>
-                                </div>
-                                <div class="compose-editor message-rich" x-ref="editor" dir="auto" role="textbox" aria-multiline="true" aria-label="متن نامه"
+                                <div class="compose-body-label" id="compose-body-label">متن نامه</div>
+                                <div class="compose-editor message-rich" x-ref="editor" dir="auto" role="textbox" aria-multiline="true" aria-labelledby="compose-body-label" aria-keyshortcuts="Control+k Meta+k"
                                     :contenteditable="!busy" :data-empty="editorEmpty" data-placeholder="متن نامه را اینجا بنویسید…"
+                                    @keydown.ctrl.k.prevent="openLinkEditor" @keydown.meta.k.prevent="openLinkEditor"
                                     @input="editorChanged" @focusout="rememberSelection" @paste.prevent="pasteEditor" @drop.prevent></div>
+                                <details class="compose-format">
+                                    <summary>قالب‌بندی متن</summary>
+                                    <div class="format-toolbar" role="group" aria-label="قالب‌بندی نامه" @mousedown.prevent="rememberSelection">
+                                        <button type="button" @click="format('bold')"><strong>پررنگ</strong></button>
+                                        <button type="button" @click="format('italic')"><em>مورب</em></button>
+                                        <button type="button" title="افزودن پیوند (Ctrl+K / ⌘K)" @click="openLinkEditor">پیوند</button>
+                                        <button type="button" @click="format('insertUnorderedList')">فهرست</button>
+                                        <button type="button" @click="format('formatBlock', 'blockquote')">نقل‌قول</button>
+                                    </div>
+                                </details>
                                 <details class="reply-quote" x-show="draft.quote">
                                     <summary>نمایش متن نامهٔ اصلی</summary>
                                     <p x-text="draft.quote?.attribution"></p>
@@ -366,7 +372,7 @@
                                 <div class="compose-attachments" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer.files)">
                                     <div class="attachments-toolbar">
                                         <input type="file" multiple x-ref="filePicker" hidden @change="addFiles($event.target.files); $event.target.value = ''">
-                                        <button class="secondary" type="button" :disabled="Boolean(uploading)" @click="$refs.filePicker.click()">
+                                        <button class="secondary" type="button" x-ref="attachButton" :disabled="Boolean(uploading)" @click="$refs.filePicker.click()">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6L12 3a6 6 0 0 1 8 8l-9 9"/></svg>
                                             افزودن پیوست
                                         </button>
@@ -396,8 +402,9 @@
                             <form @submit.prevent="insertLink">
                                 <label for="editor-link">نشانی پیوند</label>
                                 <input id="editor-link" dir="ltr" type="text" inputmode="url" placeholder="https://example.com"
-                                    x-model="editorLink" autofocus required>
-                                <small class="recipient-error" x-show="editorLinkError" role="alert" x-text="editorLinkError"></small>
+                                    x-model="editorLink" :aria-invalid="Boolean(editorLinkError)" aria-describedby="editor-link-error"
+                                    @input="editorLinkError = ''" autofocus required>
+                                <small id="editor-link-error" class="recipient-error" x-show="editorLinkError" role="alert" x-text="editorLinkError"></small>
                                 <div class="actions">
                                     <button class="primary">افزودن</button>
                                     <button class="secondary" type="button" @click="$refs.linkDialog.close()">بازگشت</button>

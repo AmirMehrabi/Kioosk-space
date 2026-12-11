@@ -433,10 +433,18 @@ label.field > span { width: 64px; flex: none; font-weight: 700; }
 .recipient-options button, .format-toolbar button { min-height: 44px; padding: 5px 9px; border-radius: 8px; color: #124479; font-weight: 750; }
 .recipient-options button:hover, .format-toolbar button:hover { background: var(--subtle); }
 .recipient-error { color: #912731; }
-.format-toolbar { padding: 6px 13px; border-bottom: 1px solid var(--border); }
+.compose-body-label { padding: 16px 22px 4px; color: var(--muted); font-weight: 750; }
+.compose-format { padding: 4px 16px; }
+.compose-format summary {
+    width: fit-content; padding: 10px 8px; min-height: 44px; cursor: pointer;
+    border-radius: 8px; color: #124479; font-weight: 750;
+}
+.compose-format summary:hover { background: var(--subtle); }
+.format-toolbar { padding: 4px 8px; margin-block-end: 8px; background: var(--subtle); border-radius: 10px; }
+.format-toolbar button:hover { background: var(--subtle-hover); }
 .format-toolbar button { min-width: 44px; }
 .compose-editor {
-    position: relative; display: block; width: 100%; min-height: 250px; padding: 18px 22px;
+    position: relative; display: block; width: 100%; min-height: clamp(180px, 30vh, 300px); padding: 10px 22px 18px;
     line-height: 1.8; outline-offset: -3px; overflow-wrap: anywhere;
 }
 .compose-editor[data-empty=true]::before { content: attr(data-placeholder); position: absolute; color: var(--muted); pointer-events: none; }
@@ -444,7 +452,7 @@ label.field > span { width: 64px; flex: none; font-weight: 700; }
 .compose-editor blockquote, .reply-quote blockquote {
     border-inline-start: 2px solid #c0cbd8; padding-inline-start: 12px; overflow-wrap: anywhere;
 }
-.reply-quote { margin: 0 22px 16px; color: var(--muted); }
+.reply-quote { margin: 4px 22px 16px; color: var(--muted); }
 .reply-quote summary {
     width: fit-content; min-height: 44px; padding: 10px 12px; cursor: pointer;
     border-radius: 8px; background: var(--subtle); color: #124479; font-weight: 750;

@@ -252,6 +252,8 @@ Alpine.data('mailbox', () => ({
                 const selection = window.getSelection();
                 selection.selectAllChildren(editor);
                 selection.collapseToEnd();
+            } else if (document.activeElement === document.body) {
+                document.getElementById('recipient-to').focus();
             }
         } catch (error) {
             this.loadError = error.message;
@@ -692,6 +694,7 @@ Alpine.data('mailbox', () => ({
     },
     removeRecipient(field, address) {
         this.draft[field] = this.draft[field].filter(item => item !== address);
+        document.getElementById('recipient-' + field).focus();
         this.saveDraft();
     },
     pasteRecipients(field, event) {
@@ -812,6 +815,7 @@ Alpine.data('mailbox', () => ({
         });
     },
     async removeFile(id) {
+        this.$refs.attachButton.focus();
         this.draft.attachments = this.draft.attachments.filter(item => item !== id);
         this.draft.files = this.draft.files.filter(file => file.id !== id);
         this.saveDraft();
@@ -879,10 +883,15 @@ Alpine.data('mailbox', () => ({
     },
     async send() {
         if (this.busy || this.uploading) return;
-        if (!['to', 'cc', 'bcc'].every(field => this.commitRecipients(field))) return;
+        for (const field of ['to', 'cc', 'bcc']) {
+            if (!this.commitRecipients(field)) {
+                document.getElementById('recipient-' + field).focus();
+                return;
+            }
+        }
         if (!this.draft.to.length) {
             this.recipientErrors.to = 'دست‌کم یک گیرنده وارد کنید.';
-            this.$refs.recipientTo.focus();
+            document.getElementById('recipient-to').focus();
             return;
         }
         this.busy = true;
