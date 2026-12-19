@@ -7,6 +7,7 @@ use App\Http\Controllers\ScreenerController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'landing')->name('landing');
+Route::view('/demo', 'demo')->name('demo');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/register/{step?}', [RegistrationController::class, 'show'])

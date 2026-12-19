@@ -39,6 +39,7 @@ const folders = {
 
 const emptyDraft = () => ({to: [], cc: [], bcc: [], subject: '', bodyHtml: '', attachments: [], files: [], reply: null, forward: null, quote: null});
 const number = new Intl.NumberFormat('fa-IR');
+const listDate = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' });
 const time = new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const bulkFlags = {
     read: {flag: 'read', value: true},
@@ -124,6 +125,7 @@ Alpine.data('mailbox', () => ({
     draft: emptyDraft(),
     recipientInputs: {to: '', cc: '', bcc: ''},
     recipientErrors: {},
+    formatting: false,
     ccOpen: false,
     bccOpen: false,
     uploading: null,
@@ -286,7 +288,10 @@ Alpine.data('mailbox', () => ({
                     const data = await mailRequest('data?' + params);
                     if (version !== this.loadVersion) return false;
 
-                    messages.push(...data.messages.map(message => ({...message, time: time.format(new Date(message.receivedAt))})));
+                    messages.push(...data.messages.map(message => {
+                        const received = new Date(message.receivedAt);
+                        return {...message, time: time.format(received), date: listDate.format(received)};
+                    }));
                     position += data.messages.length;
                     pages[key] = {more: data.more && position <= 100000 && data.messages.length > 0, position};
                 } while (pages[key].more && position < previousPosition);

@@ -1,0 +1,39 @@
+# Connected email addresses for Kioosk
+
+## Product decision
+
+Connect an external address to an existing Kioosk mailbox. New incoming mail appears in the same inbox and passes through the same screening rules. Users can choose their sender and reply from the receiving address. The Kioosk login and primary mailbox stay unchanged.
+
+[HEY forwarding](https://help.hey.com/article/1055-forwarding) uses provider forwarding for incoming mail. [HEY sending](https://help.hey.com/article/733-sending-with-a-non-hey-email) uses SMTP and a From picker. Support that flow and add direct IMAP retrieval for users who want a single sign-in to handle both directions. Default to IMAP where supported. Allow one inbound method per address. The first release starts with new mail only, leaves remote messages untouched and excludes historical import, bidirectional folder sync and forwarding Kioosk mail outward.
+
+## Farsi interface and visual acceptance
+
+Use the screenshots in both guides and the [SMTP form](https://www.hey.com/assets/images/features/send-as.png) as visual references. Match content frames, typography scale, whitespace, controls and interaction order. Exclude screenshot annotations and surrounding promotional frames. Keep Kioosk branding, mirror logical alignment for RTL and isolate addresses, hosts and ports as LTR. Keep the existing mail header and support keyboard navigation and visible focus.
+
+| Screen | Farsi labels and behavior |
+| --- | --- |
+| Avatar → account list | حساب‌ها و تنظیمات — centered heading, account row with avatar, name, address and chevron. Open the current account. |
+| Account | Centered circular avatar, name and address above grouped settings rows. Open هدایت و ارسال نامه. Keep existing account actions accessible. |
+| Forwarding and sending | هدایت و ارسال نامه — outlined ＋ اتصال نشانی above the empty-state illustration and instructions. Connected rows show دریافت and ارسال independently, with آخرین دریافت, اتصال دوباره and قطع اتصال. |
+| Connect | اتصال نشانی ایمیل — enter نشانی ایمیل. Show ورود با گوگل for Google, or تنظیمات دستی. Verify address ownership before activation. |
+| Incoming | دریافت مستقیم or هدایت خودکار. For direct retrieval, reuse the SMTP form layout for سرور IMAP, درگاه, نام کاربری and گذرواژهٔ برنامه. For forwarding, show a copyable destination, provider instructions and confirmation status. |
+| Outgoing | تنظیمات SMTP برای above the address. Centered white panel, stacked labeled fields, TLS mode and آزمایش اتصال. Show success or a specific recovery action for each direction. |
+| Composer | Replace the static از address with an anchored picker of verified senders, checkmark on selection. Keep the single-address presentation when no connections exist. |
+
+Before UI sign-off, capture authorized HEY desktop and mobile references for each state, including populated lists, errors and the open picker. Compare screenshots at identical viewport sizes after RTL mirroring, masking dynamic text and branding. Check 375, 768 and 1440 px, long addresses, keyboard use and narrow layouts. Track unmatched states explicitly. Direct IMAP is a Kioosk extension with no equivalent in the cited flow.
+
+## Delivery sequence
+
+1. **Validate mail routing in staging.** Use a controlled test provider. Prove an imported RFC 822 message can enter Stalwart with attachments intact, correct recipient provenance and the same spam and screening behavior as native delivery. Inspect app/Services/StalwartMail.php, ScreeningSetup.php and SenderScreening.php. Do not assume JMAP import triggers delivery filters. Prefer a trusted internal delivery path through the existing pipeline. Require a working delivery and deduplication test before enabling retrieval.
+2. **Build connection management.** Add user-owned connected_addresses with UUID, normalized address, provider, inbound mode, separate direction statuses, verified timestamp, encrypted credentials or token reference, last successful check and safe error code. Enforce uniqueness per user and address. Add authenticated, verified, rate-limited Laravel routes for setup, verification, test, reconnect and disconnect. Require recent authentication for sensitive changes. Keep credentials out of page data, logs, job payloads, validation flash and analytics. Use short-lived setup sessions and single-use ownership challenges.
+3. **Authenticate providers.** Use provider-hosted OAuth with state and PKCE for Google, requesting the minimum supported permissions and completing provider review before public rollout. See [Google XOAUTH2](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol). For manual setup support app passwords where permitted, verified TLS on IMAP 993 and SMTP 465 or mandatory STARTTLS on 587. Prefer approved provider hosts. For custom hosts enforce public-only destinations at connection time, block internal and metadata networks including IPv6, restrict egress, verify hostnames and bound timeouts. Follow [OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html). Never request a provider password for OAuth.
+4. **Receive new mail.** Schedule queue jobs per active connection with a lock, bounded batches, retry backoff and provider limits. Record INBOX UIDVALIDITY and UIDNEXT at activation. Fetch without marking messages read. Deduplicate using connection, mailbox, UIDVALIDITY and UID, with durable delivery receipts to handle interrupted imports. Advance only after confirmed delivery. Reconcile UID validity changes before resuming. For forwarding, provision a revocable per-connection destination in Stalwart and confirm delivery before activation. Preserve the trusted receiving identity through screening and moves. Prevent forwarding loops and handle duplicates when switching modes.
+5. **Send and reply.** In resources/views/mail.blade.php and resources/js/app.js bind the picker to a nullable sender ID. Persist it in MailDraft encrypted content, including validation, autosave and resume. In MailboxController::send resolve ownership and active status server-side under the existing draft lock. Null uses the current Stalwart JMAP submission. External addresses use authenticated provider SMTP with the same body, threading, attachment, size and recipient rules. Keep Bcc out of delivered headers. Save one copy in Kioosk Sent. Persist submission state and Message-ID so a failed Sent copy retries only filing. Flag uncertain SMTP outcomes for review. Never silently resend or switch identities.
+6. **Handle account lifecycle.** New messages default to Kioosk. Replies use trusted delivery provenance. For ambiguous recipients ask the user to choose. If a draft references a disconnected sender, block sending until another sender is selected. On disconnect stop jobs, revoke tokens where supported, delete credentials, disable forwarding destinations and retain already received mail. Explain how to remove external forwarding. Surface authentication expiry separately from temporary network errors.
+
+## Release gate
+
+- Run Laravel feature tests with fake providers for cross-user access, ownership verification, secret redaction, invalid hosts, expired grants, disconnect races and native mail regressions.
+- Test duplicate polling, UID changes, provider downtime, forwarded mail, screening, spam, quotas, attachments, Persian subjects, reply-all, Bcc, interrupted submission and Sent-copy recovery.
+- Verify end to end on controlled accounts in staging. Connect, receive, reply, inspect the external sender and thread, resume a draft, disconnect and verify no further access.
+- Release behind per-user flags. Pilot one OAuth provider and one manual provider. Monitor sanitized failure counts, queue lag and duplicate deliveries. Roll back by disabling external jobs and submission while preserving native mail and stored messages.

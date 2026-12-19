@@ -14,7 +14,7 @@
     <x-kioosk-icons />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body x-data="mailbox" @click="leaveComposer"
+<body class="mail-app" x-data="mailbox" @click="leaveComposer"
     data-account-id="{{ $account->getKey() }}"
     data-account-name="{{ $account->name }}"
     data-account-email="{{ $mailboxAddress }}"
@@ -27,14 +27,13 @@
     <header class="masthead" @keydown.escape="closeHeaderMenu(true)" @click.outside="if (headerMenu !== 'message') closeHeaderMenu()">
         <div class="masthead-inner">
             <div class="header-context">
-                <nav class="breadcrumbs" aria-label="مسیر صفحه">
+                <nav x-show="selected || compose" class="breadcrumbs" aria-label="مسیر صفحه">
                     <button type="button" class="breadcrumb-pill" x-show="selected" @click="closeMessage">
                         <span x-html="icons.back"></span><span class="breadcrumb-label">بازگشت</span>
                     </button>
                     <a href="{{ route('imbox', absolute: false) }}" class="breadcrumb-pill" x-show="compose">
                         <span x-html="icons.back"></span><span class="breadcrumb-label">بازگشت</span>
                     </a>
-                    <span class="breadcrumb-pill breadcrumb-current" x-show="!selected && !compose" aria-current="page" x-text="folders[folderKey].title"></span>
                 </nav>
                 <label class="search" x-show="!compose && !screeningView" @focusin="closeHeaderMenu">
                     <span x-html="icons.search"></span>
@@ -64,9 +63,6 @@
             </div>
 
             <div class="header-actions">
-                <a class="secondary compose-link" href="{{ route('compose', absolute: false) }}" aria-label="نامهٔ جدید">
-                    <span x-html="icons.edit"></span><span class="compose-label">نامهٔ جدید</span>
-                </a>
                 <div class="profile" @focusout="if (!$el.contains($event.relatedTarget) && headerMenu === 'profile') closeHeaderMenu()">
                     <button type="button" class="profile-toggle" id="profile-toggle" aria-label="نمایهٔ {{ $account->name }}"
                         aria-controls="profile-dropdown" :aria-expanded="headerMenu === 'profile'" @click="toggleHeaderMenu('profile')">
@@ -96,7 +92,10 @@
                 @include('mail.screener')
             @endif
             <template x-if="!compose && !selected && !screeningView">
-                <div>
+                <div class="mail-index">
+                    <a class="secondary compose-link" href="{{ route('compose', absolute: false) }}" aria-label="نامهٔ جدید">
+                        <span aria-hidden="true">＋</span><span class="compose-label">نوشتن</span>
+                    </a>
                     <div class="bulk-anchor">
                         <section class="bulk-bar" x-ref="bulkBar" x-show="checkedIds.length" aria-label="عملیات نامه‌های انتخاب‌شده"
                             @keydown.escape.stop.prevent="closeBulkMenu()">
@@ -155,11 +154,10 @@
                             <button class="primary" type="submit">انتقال به زباله‌دان</button>
                         </form>
                     </dialog>
-                    <section class="intro" :class="{'hero': folderKey === 'imbox' && !query}">
+                    <section class="intro">
                         <div>
-                            <p class="eyebrow" x-show="folderKey === 'imbox' && !query"><span></span> صندوق {{ $account->name }}</p>
                             <h1 x-text="query ? 'نتایج جست‌وجو' : folders[folderKey].title"></h1>
-                            <p class="intro-description" x-text="query ? number(visible.length) + ' نامه پیدا شد' : folders[folderKey].description"></p>
+                            <p class="intro-description" x-show="query || folderKey !== 'imbox'" x-text="query ? number(visible.length) + ' نامه پیدا شد' : folders[folderKey].description"></p>
                         </div>
                     </section>
                     @if ($account->screening_enabled)
@@ -187,9 +185,9 @@
                                                 @click="if (!bulkBusy) openMessage(message)">
                                                 <span class="message-copy">
                                                     <strong class="message-subject" dir="rtl" x-text="message.subject"></strong>
-                                                    <span class="message-summary"><bdi class="message-sender" x-text="message.sender"></bdi><span x-show="message.body"> · <bdi x-text="message.body"></bdi></span></span>
+                                                    <span class="message-summary"><bdi class="message-sender" x-text="message.sender"></bdi><span x-show="message.body"> — <bdi x-text="message.body"></bdi></span></span>
                                                 </span>
-                                                <time :datetime="message.receivedAt" x-text="message.time"></time>
+                                                <time :datetime="message.receivedAt" :title="message.time" x-text="message.date"></time>
                                                 <i class="unread-dot" :class="{seen: message.read}" aria-hidden="true"></i><span class="sr-only" x-show="!message.read">خوانده‌نشده</span>
                                             </button>
                                         </div>
@@ -309,13 +307,14 @@
 
             <template x-if="compose">
                 <section class="compose-page">
-                    <div class="compose-heading"><div class="heading-icon" x-html="icons.edit"></div><div><h1 x-text="reply ? (replyAll ? 'پاسخ به همه' : 'پاسخ به نامه') : (forward ? 'بازارسال نامه' : 'نامهٔ جدید')"></h1><p dir="ltr">{{ $mailboxAddress }}</p></div></div>
+                    <div class="compose-heading"><div><h1 x-text="reply ? (replyAll ? 'پاسخ به همه' : 'پاسخ به نامه') : (forward ? 'بازارسال نامه' : 'نامهٔ جدید')"></h1></div></div>
                     <div class="composer-region">
                         <a class="secondary recover-draft" x-show="hasLegacyDraft && !reply && !forward" :href="composeUrl + '?recover=1'">باز کردن پیش‌نویس قبلی</a>
                         <x-mail-spinner x-show="loading" />
-                        <form class="paper composer" :inert="loading || Boolean(loadError)" :class="{'composer-loading': loading}" @submit.prevent="send">
+                        <form class="paper composer" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer.files)" :inert="loading || Boolean(loadError)" :class="{'composer-loading': loading}" @submit.prevent="send">
                             <fieldset :disabled="busy">
                                 <p class="forward-note" x-show="draft.forward">متن و پیوست‌های نامهٔ اصلی همراه بازارسال فرستاده می‌شوند.</p>
+                                <div class="field sender-field"><span>از</span><bdi dir="ltr">{{ $mailboxAddress }}</bdi></div>
                                 @foreach (['to' => 'گیرنده', 'cc' => 'رونوشت', 'bcc' => 'رونوشت پنهان'] as $field => $label)
                                     <div class="field recipient-field" x-show="{{ $field === 'to' ? 'true' : $field.'Open' }}">
                                         <label for="recipient-{{ $field }}">{{ $label }}</label>
@@ -329,7 +328,7 @@
                                                 </template>
                                                 <input id="recipient-{{ $field }}"
                                                     type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false"
-                                                    placeholder="name@example.com" x-model="recipientInputs.{{ $field }}"
+                                                    x-model="recipientInputs.{{ $field }}"
                                                     :aria-invalid="Boolean(recipientErrors.{{ $field }})"
                                                     aria-describedby="recipient-error-{{ $field }}"
                                                     @input="delete recipientErrors.{{ $field }}"
@@ -348,14 +347,13 @@
                                         @endif
                                     </div>
                                 @endforeach
-                                <label class="field"><span>موضوع</span><input required dir="rtl" maxlength="300" placeholder="موضوع نامه" x-model="draft.subject" @input="saveDraft"></label>
-                                <div class="compose-body-label" id="compose-body-label">متن نامه</div>
+                                <label class="field"><span>موضوع</span><input required dir="rtl" maxlength="300" x-model="draft.subject" @input="saveDraft"></label>
+                                <div class="sr-only" id="compose-body-label">متن نامه</div>
                                 <div class="compose-editor message-rich" x-ref="editor" dir="auto" role="textbox" aria-multiline="true" aria-labelledby="compose-body-label" aria-keyshortcuts="Control+k Meta+k"
                                     :contenteditable="!busy" :data-empty="editorEmpty" data-placeholder="متن نامه را اینجا بنویسید…"
                                     @keydown.ctrl.k.prevent="openLinkEditor" @keydown.meta.k.prevent="openLinkEditor"
                                     @input="editorChanged" @focusout="rememberSelection" @paste.prevent="pasteEditor" @drop.prevent></div>
-                                <details class="compose-format">
-                                    <summary>قالب‌بندی متن</summary>
+                                <div class="compose-format" id="compose-format" x-show="formatting">
                                     <div class="format-toolbar" role="group" aria-label="قالب‌بندی نامه" @mousedown.prevent="rememberSelection">
                                         <button type="button" @click="format('bold')"><strong>پررنگ</strong></button>
                                         <button type="button" @click="format('italic')"><em>مورب</em></button>
@@ -363,21 +361,13 @@
                                         <button type="button" @click="format('insertUnorderedList')">فهرست</button>
                                         <button type="button" @click="format('formatBlock', 'blockquote')">نقل‌قول</button>
                                     </div>
-                                </details>
+                                </div>
                                 <details class="reply-quote" x-show="draft.quote">
                                     <summary>نمایش متن نامهٔ اصلی</summary>
                                     <p x-text="draft.quote?.attribution"></p>
                                     <blockquote class="message-rich" dir="auto" x-html="draft.quote?.html ?? ''"></blockquote>
                                 </details>
-                                <div class="compose-attachments" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer.files)">
-                                    <div class="attachments-toolbar">
-                                        <input type="file" multiple x-ref="filePicker" hidden @change="addFiles($event.target.files); $event.target.value = ''">
-                                        <button class="secondary" type="button" x-ref="attachButton" :disabled="Boolean(uploading)" @click="$refs.filePicker.click()">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6L12 3a6 6 0 0 1 8 8l-9 9"/></svg>
-                                            افزودن پیوست
-                                        </button>
-                                        <small>فایل‌ها را اینجا رها کنید. هر فایل تا ۸ مگابایت.</small>
-                                    </div>
+                                <div class="compose-attachments" x-show="draft.files.length || uploading">
                                     <template x-for="file in draft.files" :key="file.id">
                                         <div class="compose-file"><bdi x-text="file.name"></bdi><small x-text="number(Math.ceil(file.size / 1024)) + ' کیلوبایت'"></small>
                                             <button class="secondary" type="button" :aria-label="'حذف ' + file.name" @click="removeFile(file.id)">حذف</button></div>
@@ -390,7 +380,13 @@
                                 </div>
                                 <div class="compose-footer">
                                     <div class="actions">
-                                        <button class="primary" type="submit" :disabled="busy || Boolean(uploading)"><span x-html="icons.send"></span><span x-text="busy ? 'در حال ارسال…' : 'ارسال نامه'"></span></button>
+                                        <button class="primary" type="submit" :disabled="busy || Boolean(uploading)"><span x-text="busy ? 'در حال ارسال…' : 'ارسال نامه'"></span></button>
+                                        <button class="secondary" type="button" @click="writeDraft()" :disabled="!draftDirty || Boolean(uploading)">ذخیرهٔ پیش‌نویس</button>
+                                        <input type="file" multiple x-ref="filePicker" hidden @change="addFiles($event.target.files); $event.target.value = ''">
+                                        <button class="tool-button" title="افزودن پیوست (هر فایل تا ۸ مگابایت)" aria-label="افزودن پیوست" type="button" x-ref="attachButton" :disabled="Boolean(uploading)" @click="$refs.filePicker.click()">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6L12 3a6 6 0 0 1 8 8l-9 9"/></svg>
+                                        </button>
+                                        <button class="tool-button" type="button" aria-label="قالب‌بندی متن" title="قالب‌بندی متن" @mousedown.prevent aria-controls="compose-format" :aria-expanded="formatting" @click="formatting = !formatting"><u>الف</u></button>
                                         <button class="secondary discard" type="button" @click="$refs.discard.showModal()" x-show="hasDraft" :disabled="Boolean(uploading)">پاک کردن پیش‌نویس</button>
                                     </div>
                                     <small role="status" x-text="draftStatus"></small>
